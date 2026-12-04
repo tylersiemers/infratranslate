@@ -1,0 +1,48 @@
+<config-template xmlns="http://tail-f.com/ns/config/1.0">
+  <devices xmlns="http://tail-f.com/ns/ncs">
+    <device>
+      <name>{/device}</name>
+      <config>
+        <interface xmlns="urn:test:ned">
+          <?if {$INT_TYPE='GigabitEthernet'}?>
+          <GigabitEthernet tags="replace">
+            <id>{$INT_ID}</id>
+            <!-- template order differs from NED order on purpose -->
+            <shutdown tags="delete"/>
+            <description>Uplink {/description} - BE{$INT_ID}</description>
+            <bundle>
+              <id>
+                <?if {not($INT_ID='0')}?>
+                <mode>active</mode>
+                <?end?>
+                <id-value>{$INT_ID}</id-value>
+              </id>
+            </bundle>
+            <lacp><period><short-enable><short/></short-enable></period></lacp>
+            <service-policy when="{not($POLICY='None')}">
+              <output>{$POLICY}</output>
+            </service-policy>
+          </GigabitEthernet>
+          <?else?>
+          <Loopback>
+            <id>0</id>
+            <description>loopback</description>
+          </Loopback>
+          <?end?>
+        </interface>
+        <class-map xmlns="urn:test:ned">
+          <name>CM_IN</name>
+          <prematch>match-any</prematch>
+          <description>Gold traffic</description>
+          <match><qos-group>3</qos-group></match>
+        </class-map>
+        <?if {$DIRECTION='input' or 'both'}?>
+        <route-policy xmlns="urn:test:ned">
+          <name>RP_IN</name>
+          <value>pass</value>
+        </route-policy>
+        <?end?>
+      </config>
+    </device>
+  </devices>
+</config-template>

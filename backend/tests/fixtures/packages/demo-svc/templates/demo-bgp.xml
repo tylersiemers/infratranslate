@@ -1,0 +1,32 @@
+<config-template xmlns="http://tail-f.com/ns/config/1.0">
+  <devices xmlns="http://tail-f.com/ns/ncs">
+    <device>
+      <name>{/device}</name>
+      <config>
+        <router xmlns="urn:test:ned">
+          <bgp>
+            <as>65000</as>
+            <vrf>
+              <name>{/vrf-name}</name>
+              <rd>{/route-distinguisher}</rd>
+              <?if {/address-family[af='IPV4']}?>
+              <address-family>
+                <ipv4>
+                  <unicast>
+                    <?if {/address-family[af='IPV4']/IPV4/redistribute='connected'}?>
+                    <redistribute>connected</redistribute>
+                    <?end?>
+                    <?if {/address-family[af='IPV4']/IPV4/redistribute='static'}?>
+                    <redistribute>static</redistribute>
+                    <?end?>
+                  </unicast>
+                </ipv4>
+              </address-family>
+              <?end?>
+            </vrf>
+          </bgp>
+        </router>
+      </config>
+    </device>
+  </devices>
+</config-template>

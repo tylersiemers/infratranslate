@@ -1,0 +1,37 @@
+module demo-svc {
+  namespace "http://example.com/demo-svc";
+  prefix demo-svc;
+
+  import tailf-ncs { prefix ncs; }
+
+  grouping af-settings {
+    leaf-list redistribute { type string; }
+  }
+
+  augment /ncs:services {
+    list demo-svc {
+      key name;
+      uses ncs:service-data;
+      ncs:servicepoint demo-svc-servicepoint;
+
+      leaf name { type string; }
+      leaf device { type string; }
+      leaf vrf-name { type string; }
+      leaf route-distinguisher { type string; }
+      leaf description { type string; }
+      container bundle-ethernet {
+        leaf id { type uint16; }
+      }
+      list address-family {
+        key af;
+        leaf af { type enumeration { enum IPV4; enum IPV6; } }
+        container IPV4 { uses af-settings; }
+      }
+      list neighbor {
+        key address;
+        leaf address { type string; }
+        leaf remote-as { type uint32; }
+      }
+    }
+  }
+}

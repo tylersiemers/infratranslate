@@ -1,0 +1,117 @@
+// Synthetic CLI NED for tests. Written for InfraTranslate; it mimics the
+// tailf:cli-* annotation patterns of real CLI NEDs but contains no vendor code.
+module tailf-ned-test {
+  namespace "urn:test:ned";
+  prefix tn;
+
+  import tailf-common { prefix tailf; }
+
+  revision 2026-01-01 { description "test fixture"; }
+
+  typedef iface-id { type string; }
+
+  grouping interface-common {
+    leaf description {
+      tailf:cli-multi-value;
+      tailf:cli-full-command;
+      type string;
+    }
+    leaf mtu { tailf:cli-full-command; type uint16; }
+    container bundle {
+      container id {
+        tailf:cli-compact-syntax;
+        tailf:cli-sequence-commands;
+        leaf id-value { tailf:cli-drop-node-name; type uint16; }
+        leaf mode { type enumeration { enum active; enum passive; } }
+      }
+    }
+    container lacp {
+      container period {
+        container short-enable {
+          tailf:cli-drop-node-name;
+          leaf short { type empty; }
+        }
+      }
+    }
+    container service-policy {
+      leaf input { type string; }
+      leaf output { type string; }
+    }
+    leaf shutdown { tailf:cli-show-no; type empty; }
+  }
+
+  container interface {
+    list GigabitEthernet {
+      tailf:cli-allow-join-with-key;
+      key id;
+      leaf id { type iface-id; }
+      uses interface-common;
+    }
+    list Loopback {
+      tailf:cli-allow-join-with-key;
+      key id;
+      leaf id { type uint32; }
+      uses interface-common;
+    }
+  }
+
+  list class-map {
+    tailf:cli-compact-syntax;
+    tailf:cli-sequence-commands;
+    key name;
+    leaf name { type string; }
+    leaf prematch {
+      tailf:cli-drop-node-name;
+      tailf:cli-prefix-key;
+      type enumeration { enum match-any; enum match-all; }
+    }
+    leaf description {
+      tailf:cli-break-sequence-commands;
+      tailf:cli-multi-value;
+      type string;
+    }
+    container match {
+      leaf-list qos-group { type uint8; }
+    }
+  }
+
+  container router {
+    list bgp {
+      key as;
+      leaf as { type uint32; }
+      list vrf {
+        key name;
+        leaf name { type string; }
+        leaf rd { type string; }
+        list neighbor {
+          tailf:cli-suppress-mode;
+          tailf:cli-compact-syntax;
+          tailf:cli-sequence-commands;
+          key address;
+          leaf address { type string; }
+          leaf remote-as { type uint32; }
+        }
+        container address-family {
+          container ipv4 {
+            container unicast {
+              tailf:cli-add-mode;
+              leaf-list redistribute { type string; }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  list route-policy {
+    tailf:cli-exit-command "end-policy";
+    key name;
+    leaf name { type string; }
+    leaf value { tailf:cli-drop-node-name; type string; }
+  }
+
+  leaf enum-with-plus {
+    type enumeration { enum +; enum -; }
+    description "unquoted + and -" + " are valid YANG";
+  }
+}

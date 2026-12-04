@@ -1,0 +1,24 @@
+# Security
+
+## Intended use
+
+InfraTranslate is a local tool. The API has no authentication or user
+separation and binds to `127.0.0.1` by default. Do not expose it to a network
+or run it as a shared service without putting authentication in front of it.
+
+## What it protects against
+
+- **Archive uploads** are untrusted: only regular files are extracted; absolute
+  paths, `..` components, symlinks, hardlinks and device files are skipped;
+  macOS metadata entries are dropped; uploads and extracted sizes are capped.
+- **Service Python** inside NSO packages is parsed with `ast` and never
+  imported or executed.
+- **Template previews** render in Jinja's `SandboxedEnvironment`.
+- **CORS** allows only the local web UI origins
+  (`INFRATRANSLATE_CORS` to change).
+
+## Reporting a vulnerability
+
+Please report security issues privately via GitHub's
+[private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability)
+on this repository, not in a public issue.

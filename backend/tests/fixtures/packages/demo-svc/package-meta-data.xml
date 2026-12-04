@@ -1,0 +1,12 @@
+<ncs-package xmlns="http://tail-f.com/ns/ncs-packages">
+  <name>demo-svc</name>
+  <package-version>1.0</package-version>
+  <description>Synthetic service package for InfraTranslate tests</description>
+  <ncs-min-version>6.1</ncs-min-version>
+  <component>
+    <name>demo</name>
+    <application>
+      <python-class-name>demo_svc.main.Main</python-class-name>
+    </application>
+  </component>
+</ncs-package>

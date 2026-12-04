@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "infratranslate"
+version = "0.1.0"
+description = "Translate NSO service packages and NED-structured config into Jinja2, Ansible and more"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+dependencies = ["lxml>=5", "jinja2>=3.1", "pyyaml>=6"]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.165", "starlette>=1.10", "uvicorn>=0.30", "python-multipart>=0.0.26"]
+dev = ["pytest>=9", "httpx2", "fastapi>=0.165", "starlette>=1.10", "python-multipart>=0.0.26"]
+
+[project.scripts]
+infratranslate = "infratranslate.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["infratranslate*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

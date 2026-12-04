@@ -1,0 +1,21 @@
+<config-template xmlns="http://tail-f.com/ns/config/1.0">
+  <devices xmlns="http://tail-f.com/ns/ncs">
+    <device>
+      <name>{/device}</name>
+      <config>
+        <router xmlns="urn:test:ned">
+          <bgp>
+            <as>65000</as>
+            <vrf>
+              <name>{/vrf-name}</name>
+              <neighbor>
+                <address>{$PEER}</address>
+                <remote-as>{$UNSET_VAR}</remote-as>
+              </neighbor>
+            </vrf>
+          </bgp>
+        </router>
+      </config>
+    </device>
+  </devices>
+</config-template>

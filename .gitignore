@@ -1,0 +1,21 @@
+# Customer-supplied NED YANG and sample templates: licensed/sensitive, never commit
+local/
+
+# Fetched open models (scripts/fetch-models.sh)
+models/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Node
+node_modules/
+.next/
+
+.DS_Store
+.env
+*.egg-info/
+next-env.d.ts
+*.tsbuildinfo
