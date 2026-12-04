@@ -19,31 +19,30 @@ CLI NEDs).
 
 ## Run with Docker
 
-The quickest way to run it: one container serves the web UI and the API on one
-port.
+One container serves the web UI and the API on one port. Run the published
+image, no clone or build needed:
 
 ```bash
-docker compose up --build
+docker run --rm -p 127.0.0.1:8000:8000 -v infratranslate-data:/data ghcr.io/tylersiemers/infratranslate:latest
 ```
 
-Then open http://127.0.0.1:8000. Or, without compose:
-
-```bash
-docker build -t infratranslate .
-```
-
-```bash
-docker run --rm -p 127.0.0.1:8000:8000 -v infratranslate-data:/data infratranslate
-```
+Then open http://127.0.0.1:8000. Images are tagged by release (`0.1.0`) and
+`latest`; see [Packages](https://github.com/tylersiemers/infratranslate/pkgs/container/infratranslate).
 
 Keep the `127.0.0.1:` in `-p`: without it Docker publishes the port on every
 network interface, and the API has no authentication. Uploaded NEDs and
 translations live in the `infratranslate-data` volume, never in the image.
 
+To build from a clone instead:
+
+```bash
+docker compose up --build
+```
+
 The command line tool is in the image too:
 
 ```bash
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work infratranslate \
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work ghcr.io/tylersiemers/infratranslate:latest \
   infratranslate nso-to-jinja /work/pkg --neds /work/neds --out /work/out
 ```
 
