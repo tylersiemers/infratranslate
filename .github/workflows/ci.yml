@@ -64,7 +64,11 @@ jobs:
             --label org.opencontainers.image.licenses=Apache-2.0 \
             -t infratranslate:ci .
       - name: Audit Python packages in the image
-        run: docker run --rm --entrypoint sh infratranslate:ci -c "pip install -q pip-audit && pip-audit"
+        run: |
+          docker run --rm --entrypoint pip infratranslate:ci freeze --all \
+            | grep -viE '^(infratranslate|-e )' > image-requirements.txt
+          pip install -q pip-audit
+          pip-audit --disable-pip --no-deps -r image-requirements.txt
       - name: Smoke test (UI, API, translation, non-root)
         run: |
           docker run -d --name it -p 127.0.0.1:8000:8000 infratranslate:ci
