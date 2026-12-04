@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "infratranslate"
-version = "0.1.0"
+version = "0.2.0"
 description = "Translate NSO service packages and NED-structured config into Jinja2, Ansible and more"
 requires-python = ">=3.11"
 license = "Apache-2.0"
