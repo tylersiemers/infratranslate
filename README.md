@@ -70,8 +70,15 @@ backend/.venv/bin/uvicorn infratranslate.api.app:app --app-dir backend --host 12
 Open http://127.0.0.1:8000. For UI development with hot reload, run
 `npm run dev` in `frontend/` as well and open http://localhost:3000 instead.
 
-NED uploads take the NED package `.tar.gz` (for a Cisco `.signed.bin`, the
-`ncs-*.tar.gz` inside it); only its YANG and package metadata are kept. Service
+NED uploads take either the Cisco download (`ncs-*.signed.bin`) or the NED
+package `.tar.gz` inside it; only its YANG and package metadata are kept. A
+`.signed.bin` is never run: the NED package is read out of it as data. Cisco's
+signature on it is not checked, so download NEDs from Cisco directly.
+
+The library can hold several versions of one NED (say `cisco-ios-cli-6.109`
+and `6.116`). Translations use the newest by default; pick another version
+under the service package drop zone, with `neds=<package>,...` on
+`POST /api/translations`, or with `--ned <package>` on the command line. Service
 packages can be `.tar.gz` or `.zip`, one package or a folder of several.
 Uploads are stored under `local/store` (set `INFRATRANSLATE_DATA` to move it;
 `INFRATRANSLATE_MAX_UPLOAD_MB` caps upload size, default 200).

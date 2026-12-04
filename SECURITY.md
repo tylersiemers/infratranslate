@@ -16,6 +16,11 @@ and keeps uploads in the `/data` volume.
 - **Archive uploads** are untrusted: only regular files are extracted; absolute
   paths, `..` components, symlinks, hardlinks and device files are skipped;
   macOS metadata entries are dropped; uploads and extracted sizes are capped.
+- **Cisco `.signed.bin` NED downloads** are self-extracting shell scripts.
+  They are never run: the payload after the script is read as a tar.gz and
+  only the single `ncs-*.tar.gz` NED package is taken from it. The bundled
+  verify script, certificate and signature are discarded, and the signature
+  is not checked.
 - **Service Python** inside NSO packages is parsed with `ast` and never
   imported or executed.
 - **Template previews** render in Jinja's `SandboxedEnvironment`.

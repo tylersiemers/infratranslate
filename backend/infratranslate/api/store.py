@@ -22,10 +22,11 @@ from pathlib import Path, PurePosixPath
 from typing import List, Optional
 
 from ..engine import PackageResult, translate_package, write_outputs
-from ..ned.registry import NedRegistry
-from .archives import ArchiveError, extract
+from ..ned.registry import NedRegistry, UnknownNedError, version_key
+from .archives import ArchiveError, extract, is_signed_bin, unwrap_signed_bin
 
 DEFAULT_DATA = Path(__file__).resolve().parents[3] / "local" / "store"
+SOURCE_FILE = ".upload.json"  # how a NED was uploaded (.tar.gz or .signed.bin)
 
 
 class Store:
@@ -43,16 +44,31 @@ class Store:
     def list_neds(self) -> List[dict]:
         reg = self.registry()
         out = []
-        for ns, info in reg.neds.items():
+        for info in reg.all:
+            ns = info.namespace
             pkg_dir = self.neds_dir / info.package
             out.append({
                 "package": info.package, "namespace": ns, "module": info.module,
+                # Newest version of its NED: used unless a translation picks another.
+                "default": reg.neds[ns].package == info.package,
+                "versions": len(reg.versions(ns)),
                 "revision": info.revision,
                 "yang_files": len(list((pkg_dir / "src" / "yang").glob("*.yang"))),
                 "size_bytes": sum(f.stat().st_size for f in pkg_dir.rglob("*") if f.is_file()),
                 "added": datetime.fromtimestamp(pkg_dir.stat().st_mtime, timezone.utc).isoformat(),
+                "source": self._ned_source(pkg_dir),
             })
-        return sorted(out, key=lambda n: n["package"])
+        # Grouped by NED, newest version first.
+        newest_first = {i.package: k for k, i in enumerate(sorted(reg.all, key=version_key,
+                                                                   reverse=True))}
+        return sorted(out, key=lambda n: (n["namespace"], newest_first[n["package"]]))
+
+    @staticmethod
+    def _ned_source(pkg_dir: Path) -> dict:
+        try:
+            return json.loads((pkg_dir / SOURCE_FILE).read_text())
+        except (OSError, ValueError):
+            return {}  # NEDs added before upload sources were recorded
 
     def add_ned(self, data: bytes, filename: str) -> List[dict]:
         def keep(p: PurePosixPath) -> bool:
@@ -60,19 +76,25 @@ class Store:
             return (len(parts) == 2 and parts[1] == "package-meta-data.xml") or \
                    (len(parts) == 4 and parts[1:3] == ("src", "yang") and parts[3].endswith(".yang"))
 
+        source = {"uploaded_as": filename, "signed_bin": False}
+        if is_signed_bin(data):
+            data, filename = unwrap_signed_bin(data)
+            source.update(signed_bin=True, signature_checked=False)
+
         with tempfile.TemporaryDirectory(dir=self.root) as tmp:
             extract(data, filename, Path(tmp), keep)
             found = NedRegistry.discover(Path(tmp))
             if not found.neds:
                 raise ArchiveError(
                     "no NED YANG found: expected <ned-package>/src/yang/tailf-ned-*.yang, as in "
-                    "an NSO NED package (for a .signed.bin, upload the ncs-*.tar.gz inside it)")
+                    "an NSO NED package (.tar.gz) or a Cisco NED download (.signed.bin)")
             added = []
-            for info in found.neds.values():
+            for info in found.all:
                 target = self.neds_dir / info.package
                 if target.exists():
                     shutil.rmtree(target)
                 shutil.move(str(Path(tmp) / info.package), str(target))
+                (target / SOURCE_FILE).write_text(json.dumps(source))
                 added.append(info.package)
         return [n for n in self.list_neds() if n["package"] in added]
 
@@ -92,7 +114,13 @@ class Store:
         d = self.jobs_dir / job_id
         return d if d.is_dir() else None
 
-    def create_job(self, data: bytes, filename: str) -> dict:
+    def create_job(self, data: bytes, filename: str,
+                   neds: Optional[List[str]] = None) -> dict:
+        """Translate an upload; ``neds`` pins NED packages (default: newest of each)."""
+        try:
+            reg = NedRegistry.discover(self.neds_dir, use=neds)
+        except UnknownNedError as e:
+            raise ArchiveError(str(e)) from e
         job_id = uuid.uuid4().hex
         jd = self.jobs_dir / job_id
         upload = jd / "upload"
@@ -103,7 +131,6 @@ class Store:
             if not pkgs:
                 raise ArchiveError("no NSO service package found: expected a folder with "
                                    "package-meta-data.xml and templates/")
-            reg = self.registry()
             results: List[PackageResult] = []
             for pkg in pkgs:
                 res = translate_package(pkg, reg)

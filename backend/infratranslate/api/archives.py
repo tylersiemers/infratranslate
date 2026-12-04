@@ -9,12 +9,21 @@ extracted is ever executed: service Python is only parsed with ``ast``.
 from __future__ import annotations
 
 import io
+import re
 import tarfile
 import zipfile
 from pathlib import Path, PurePosixPath
-from typing import Callable, List
+from typing import Callable, List, Tuple
 
 MAX_TOTAL_BYTES = 512 * 1024 * 1024
+
+# Cisco NED downloads (.signed.bin) are a shell script, then this marker line,
+# then a tar.gz holding the NED package (ncs-*.tar.gz), its signature, a
+# certificate and a verify script. Only the NED package is taken.
+SIGNED_BIN_MARKER = b"\n#__BEGIN_SELF_EXTRACT_ARCHIVE__#"
+_SIGNED_BIN_HEADER_MAX = 64 * 1024
+_SIGNED_BIN_MAX_MEMBERS = 32
+_NED_PACKAGE = re.compile(r"ncs-[\w.+-]+\.(tar\.gz|tgz)")
 
 
 class ArchiveError(ValueError):
@@ -32,6 +41,55 @@ def _os_junk(p: PurePosixPath) -> bool:
     """macOS archive metadata: AppleDouble '._x' files, __MACOSX/, .DS_Store."""
     return (p.name.startswith("._") or p.name == ".DS_Store"
             or any(part == "__MACOSX" for part in p.parts))
+
+
+def is_signed_bin(data: bytes) -> bool:
+    """A Cisco self-extracting .signed.bin, recognised by content, not name."""
+    return data.startswith(b"#!") and SIGNED_BIN_MARKER in data[:_SIGNED_BIN_HEADER_MAX]
+
+
+def unwrap_signed_bin(data: bytes) -> Tuple[bytes, str]:
+    """Return (bytes, name) of the NED package inside a .signed.bin.
+
+    The script is never run: the payload after the marker line is read as a
+    tar.gz, and only the one ncs-*.tar.gz member is returned. The signature
+    is not checked (the certificate ships inside the same file, so checking
+    against it would prove nothing).
+    """
+    start = data.find(SIGNED_BIN_MARKER, 0, _SIGNED_BIN_HEADER_MAX)
+    if not data.startswith(b"#!") or start < 0:
+        raise ArchiveError("not a Cisco .signed.bin (no self-extract marker found)")
+    end = data.find(b"\n", start + 1)
+    if end < 0:
+        raise ArchiveError(".signed.bin has no payload after its marker")
+    payload = data[end + 1:]
+    unknown = ("unrecognised .signed.bin layout: upload the ncs-*.tar.gz inside it instead")
+    try:
+        tf = tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz")
+    except tarfile.TarError as e:
+        raise ArchiveError(unknown) from e
+    found: List[Tuple[bytes, str]] = []
+    with tf:
+        for i, m in enumerate(tf):
+            if i >= _SIGNED_BIN_MAX_MEMBERS:
+                raise ArchiveError(unknown)
+            if not m.isreg():
+                continue
+            try:
+                rel = _safe_rel(m.name.removeprefix("./"))
+            except ArchiveError:
+                continue
+            if len(rel.parts) != 1 or not _NED_PACKAGE.fullmatch(rel.name):
+                continue  # signature, certificate, README, verify script
+            if m.size > MAX_TOTAL_BYTES:
+                raise ArchiveError("NED package inside .signed.bin is too large")
+            f = tf.extractfile(m)
+            if f is not None:
+                found.append((f.read(), rel.name))
+    if len(found) != 1:
+        raise ArchiveError(
+            f".signed.bin should hold exactly one ncs-*.tar.gz NED package, found {len(found)}")
+    return found[0]
 
 
 def extract(data: bytes, filename: str, dest: Path,

@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from .engine import translate_package, write_outputs
-from .ned.registry import NedRegistry
+from .ned.registry import NedRegistry, UnknownNedError
 
 
 def main(argv=None) -> int:
@@ -20,10 +20,17 @@ def main(argv=None) -> int:
     p.add_argument("packages", nargs="+", type=Path)
     p.add_argument("--neds", type=Path, required=True,
                    help="directory holding NED packages (<pkg>/src/yang/tailf-ned-*.yang)")
+    p.add_argument("--ned", action="append", default=[], metavar="PACKAGE",
+                   help="NED package to use when --neds holds several versions of one NED "
+                        "(default: the newest); repeatable")
     p.add_argument("--out", type=Path, default=Path("out"))
     a = ap.parse_args(argv)
 
-    neds = NedRegistry.discover(a.neds)
+    try:
+        neds = NedRegistry.discover(a.neds, use=a.ned)
+    except UnknownNedError as e:
+        print(e, file=sys.stderr)
+        return 2
     if not neds.neds:
         print(f"no NED YANG found under {a.neds}", file=sys.stderr)
         return 2

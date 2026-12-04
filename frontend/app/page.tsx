@@ -19,6 +19,8 @@ export default function Home() {
   const [nedProgress, setNedProgress] = useState<number | null>(null);
   const [pkgBusy, setPkgBusy] = useState<string | null>(null);
   const [pkgProgress, setPkgProgress] = useState<number | null>(null);
+  // NED package chosen per namespace, for NEDs with several versions in the library.
+  const [choice, setChoice] = useState<Record<string, string>>({});
 
   const refresh = useCallback(async () => {
     try {
@@ -35,6 +37,14 @@ export default function Home() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // NEDs with more than one version: [namespace, packages newest first].
+  const byNamespace = new Map<string, Ned[]>();
+  for (const n of neds ?? []) byNamespace.set(n.namespace, [...(byNamespace.get(n.namespace) ?? []), n]);
+  const multiVersion = [...byNamespace.entries()].filter(([, list]) => list.length > 1);
+  // The chosen package, if still in the library; else the newest.
+  const picked = (ns: string, list: Ned[]) =>
+    list.some((n) => n.package === choice[ns]) ? choice[ns] : list[0].package;
 
   async function onNed(file: File) {
     setError(null);
@@ -62,13 +72,19 @@ export default function Home() {
     setPkgBusy(`Uploading ${file.name}`);
     setPkgProgress(0);
     try {
-      const job = await uploadFile<JobListItem>("/api/translations", file, (p) => {
-        setPkgProgress(p);
-        if (p >= 1) {
-          setPkgBusy("Translating…");
-          setPkgProgress(null);
-        }
-      });
+      const pinned = multiVersion.map(([ns, list]) => picked(ns, list));
+      const job = await uploadFile<JobListItem>(
+        "/api/translations",
+        file,
+        (p) => {
+          setPkgProgress(p);
+          if (p >= 1) {
+            setPkgBusy("Translating…");
+            setPkgProgress(null);
+          }
+        },
+        pinned.length ? { neds: pinned.join(",") } : {},
+      );
       router.push(`/translations/?id=${encodeURIComponent(job.id)}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -108,8 +124,8 @@ export default function Home() {
           <div className="mt-4">
             <DropZone
               title="Drop a NED package"
-              hint="ncs-…-cisco-iosxr-….tar.gz: for a .signed.bin, upload the .tar.gz inside it"
-              accept={[".tar.gz", ".tgz"]}
+              hint="The Cisco download (ncs-…-cisco-iosxr-….signed.bin) or the ncs-….tar.gz inside it. Nothing in it is run."
+              accept={[".signed.bin", ".bin", ".tar.gz", ".tgz"]}
               busyLabel={nedBusy}
               progress={nedProgress}
               onFile={onNed}
@@ -123,6 +139,19 @@ export default function Home() {
                 <div className="min-w-0">
                   <p className="font-medium">{n.package}</p>
                   <p className="truncate font-mono text-xs text-slate-500">{n.namespace}</p>
+                  {n.versions > 1 && (
+                    <p className="text-xs text-slate-500">
+                      {n.default ? "newest version · used by default" : "older version · pick it when translating"}
+                    </p>
+                  )}
+                  {n.source?.signed_bin && (
+                    <p
+                      className="text-xs text-slate-400"
+                      title="Taken from the .signed.bin without running it. Cisco's signature was not checked."
+                    >
+                      from .signed.bin · signature not checked
+                    </p>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-3 text-xs text-slate-500">
                   {n.revision && <span>rev {n.revision}</span>}
@@ -159,6 +188,27 @@ export default function Home() {
               onFile={onPackage}
             />
           </div>
+          {multiVersion.length > 0 && (
+            <div className="mt-4 space-y-2">
+              <p className="text-sm font-medium text-slate-700">NED versions to translate with</p>
+              {multiVersion.map(([ns, list]) => (
+                <label key={ns} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="truncate font-mono text-xs text-slate-500">{ns}</span>
+                  <select
+                    value={picked(ns, list)}
+                    onChange={(e) => setChoice({ ...choice, [ns]: e.target.value })}
+                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+                  >
+                    {list.map((n) => (
+                      <option key={n.package} value={n.package}>
+                        {n.package}{n.default ? " (newest)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+          )}
         </section>
       </div>
 

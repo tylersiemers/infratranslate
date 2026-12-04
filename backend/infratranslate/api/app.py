@@ -12,10 +12,10 @@ from __future__ import annotations
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import jinja2
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -89,12 +89,16 @@ def list_translations() -> list:
 
 
 @app.post("/api/translations")
-async def create_translation(file: UploadFile = File(...)) -> dict:
+async def create_translation(file: UploadFile = File(...),
+                             neds: Optional[str] = Form(None)) -> dict:
+    """Translate a service package. ``neds``: comma-separated NED packages to use
+    in place of the newest version of each NED."""
     if not store.registry().neds:
         raise HTTPException(400, "the NED library is empty: upload a NED package first")
     data = await read_limited(file)
+    pinned = [n.strip() for n in (neds or "").split(",") if n.strip()]
     try:
-        doc = store.create_job(data, file.filename or "upload")
+        doc = store.create_job(data, file.filename or "upload", pinned)
     except ArchiveError as e:
         raise HTTPException(400, str(e)) from e
     except Exception as e:  # noqa: BLE001 - keep CORS headers on failures

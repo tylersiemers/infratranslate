@@ -14,6 +14,9 @@ export interface Ned {
   yang_files: number;
   size_bytes: number;
   added: string;
+  source?: { uploaded_as?: string; signed_bin?: boolean; signature_checked?: boolean };
+  default: boolean; // newest version of its NED: used unless a translation picks another
+  versions: number; // packages in the library for this NED (namespace)
 }
 
 export interface Summary {
@@ -143,6 +146,7 @@ export function uploadFile<T>(
   path: string,
   file: File,
   onProgress: (fraction: number) => void,
+  fields: Record<string, string> = {},
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -161,6 +165,7 @@ export function uploadFile<T>(
     xhr.onerror = () => reject(new Error(`Cannot reach the API${API_URL ? ` at ${API_URL}` : ""}. Is it running?`));
     const form = new FormData();
     form.append("file", file);
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
     xhr.send(form);
   });
 }
