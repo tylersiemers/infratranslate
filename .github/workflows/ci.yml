@@ -86,6 +86,9 @@ jobs:
           outs = [o for p in d['packages'] for t in p['templates'] for o in t['outputs']]
           assert outs and all(o['sample_render'] for o in outs), outs
           print(len(outs), 'outputs rendered')"
+          curl -sf -H 'Content-Type: application/json' http://127.0.0.1:8000/api/cli-templates \
+            -d '{"examples": ["interface Gi1\n description a\n", "interface Gi2\n description b\n"]}' \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['confidence'] == 1.0, d; print(d['template'])"
           docker exec it infratranslate --help > /dev/null
       - name: Container logs
         if: failure()

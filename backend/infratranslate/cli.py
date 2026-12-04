@@ -1,6 +1,7 @@
 """Command line: translate NSO service packages to Jinja2.
 
     python -m infratranslate.cli nso-to-jinja <package-dir>... --neds <dir> --out <dir>
+    python -m infratranslate.cli cli-to-jinja <example>... --name <name> --out <dir>
 """
 
 from __future__ import annotations
@@ -24,7 +25,15 @@ def main(argv=None) -> int:
                    help="NED package to use when --neds holds several versions of one NED "
                         "(default: the newest); repeatable")
     p.add_argument("--out", type=Path, default=Path("out"))
+
+    c = sub.add_parser("cli-to-jinja",
+                       help="examples of one service's CLI -> Jinja2 template + variables")
+    c.add_argument("examples", nargs="+", type=Path, help="one file per example")
+    c.add_argument("--name", default="template", help="template name (default: template)")
+    c.add_argument("--out", type=Path, default=Path("out"))
     a = ap.parse_args(argv)
+    if a.cmd == "cli-to-jinja":
+        return _cli_to_jinja(a)
 
     try:
         neds = NedRegistry.discover(a.neds, use=a.ned)
@@ -47,6 +56,24 @@ def main(argv=None) -> int:
         if counts["high"]:
             worst = 1
     return worst
+
+
+def _cli_to_jinja(a) -> int:
+    from .cli_examples import InferError, infer, write_outputs
+
+    try:
+        r = infer([p.read_text() for p in a.examples], a.name,
+                  labels=[p.stem for p in a.examples])
+    except InferError as e:
+        print(e, file=sys.stderr)
+        return 2
+    write_outputs(r, a.out)
+    ok = sum(x["ok"] for x in r.roundtrip)
+    print(f"TEMPLATE {a.out / (r.name + '.j2')}: {len(r.variables)} variable(s), "
+          f"round trip {ok}/{len(r.roundtrip)}")
+    for f in r.findings:
+        print(f"  {f['rule']} {f['severity']}: {f['message']}")
+    return 0 if ok == len(r.roundtrip) else 1
 
 
 if __name__ == "__main__":

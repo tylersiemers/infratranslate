@@ -3,19 +3,25 @@
 Translates network automation representations through a structured intent
 model, with no direct format-to-format conversion and no reliance on LLM guesswork.
 
-**Current slice:** NSO service package (templates + service YANG + Python) →
-Jinja2 CLI templates, a sample input for each, a variables schema and a
-findings report, rendered through your own NED YANG (Cisco IOS and IOS-XR
-CLI NEDs).
+Two tools so far:
 
-> **Status: early.** Output is checked against NED annotations and the tests,
-> not yet against NSO's own rendering. Review generated templates before using
-> them on a network.
+- **NSO package → Jinja:** an NSO service package (templates, service YANG,
+  Python) becomes Jinja2 CLI templates, a sample input for each, a variables
+  schema and a findings report, rendered through your own NED YANG (Cisco IOS
+  and IOS-XR CLI NEDs).
+- **CLI examples → Jinja:** paste a few examples of one service's config and
+  get the Jinja2 template, its variables, and each example's values. No
+  device model needed. See [CLI examples → Jinja](#cli-examples--jinja).
+
+> **Status: early.** NSO output is checked against NED annotations and the
+> tests, not yet against NSO's own rendering. Review generated templates
+> before using them on a network.
 
 ## Requirements
 
 - Docker, or Python 3.11+ and Node.js 20+ to run from source
-- NED packages from your own NSO installation (not included, see below)
+- For NSO package → Jinja: NED packages from your own NSO installation (not
+  included, see below)
 
 ## Run with Docker
 
@@ -82,6 +88,60 @@ under the service package drop zone, with `neds=<package>,...` on
 packages can be `.tar.gz` or `.zip`, one package or a folder of several.
 Uploads are stored under `local/store` (set `INFRATRANSLATE_DATA` to move it;
 `INFRATRANSLATE_MAX_UPLOAD_MB` caps upload size, default 200).
+
+## CLI examples → Jinja
+
+Paste two or more examples of the same kind of config, such as three customer
+sub-interfaces, on the **CLI examples → Jinja** page:
+
+```text
+interface GigabitEthernet0/0/1.100           interface GigabitEthernet0/0/2.200
+ description Customer A circuit 1001          description Bank B circuit 2002
+ encapsulation dot1q 100                      encapsulation dot1q 200
+ vrf forwarding CUST_A                        vrf forwarding CUST_B
+ ip address 10.1.1.1 255.255.255.252          ip address 10.2.2.1 255.255.255.252
+                                              shutdown
+```
+
+```jinja
+interface GigabitEthernet{{ interface_id }}.{{ vlan }}
+ description {{ description }}
+ encapsulation dot1q {{ vlan }}
+ vrf forwarding {{ vrf }}
+ ip address {{ ip_address }} 255.255.255.252
+{% if shutdown %}
+ shutdown
+{% endif %}
+```
+
+- What is the same in every example stays fixed; what differs becomes a
+  variable, down to part of a word (`GigabitEthernet{{ interface_id }}`).
+  Free-text commands (`description`, `remark`, `name`) are one variable.
+- Values that match in every example are linked into one variable (the VLAN
+  above is used twice). Unlink them if that's a coincidence.
+- A line or block in only some examples becomes `{% if %}`.
+- Variables are named from the keywords around them and typed from their
+  values (integer, IPv4, netmask, ...). Rename any of them.
+- Click a fixed value to make it a variable. With a single example, that is
+  how you build the template.
+- Each example's values are produced as JSON, and the template must
+  reproduce every example exactly from them. Anything that doesn't is shown
+  as a diff.
+
+Works with indentation-style CLI (IOS, IOS-XE, IOS-XR, NX-OS, EOS). Use
+snippets of one service, not whole running-configs. Lines repeated a
+different number of times across examples (3 BGP neighbours in one, 5 in
+another) are templated as optional lines for now and flagged; `{% for %}`
+loops are planned. Nothing you paste is stored.
+
+From the command line, one file per example:
+
+```bash
+infratranslate cli-to-jinja customer-a.cfg customer-b.cfg customer-c.cfg --name sub-interface --out out/
+```
+
+This writes `sub-interface.j2`, `sub-interface.vars.yml`, one
+`sub-interface.inputs/<example>.json` per example, and `sub-interface.report.md`.
 
 ## Command line
 

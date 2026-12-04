@@ -98,3 +98,42 @@ and keys. The engine renders every sample with `StrictUndefined`:
   cli-list-syntax, cli-no-name-on-delete, cli-full-no
 - Long node-set conditions are correct but verbose; hoisting into `{% set %}`
 - Golden test: compare against NSO `commit dry-run outformat native`
+
+## CLI examples → Jinja
+
+A second, device-model-free tool (`cli_examples/`): from several examples
+of one service's CLI, infer the template and its variables.
+
+1. **Parse** each example into an indentation tree (`parse.py`); `!`, `end`
+   and "Building configuration" lines are skipped.
+2. **Align lines** across examples, block by block, with a sequence
+   alignment. Lines pair only when their first keyword matches; similarity
+   mixes exact tokens, blurred shapes (numbers, addresses and capitalised
+   names count as alike) and the lines under them. Ties go to the earliest
+   pairing, so an extra line ends up optional, not shifted. Weak pairings
+   (CLI004) are reported.
+3. **Find slots** within an aligned line: the tokens common to every
+   example (their longest common subsequence) stay literal; each gap becomes
+   a slot. A single token that differs only in part is split into letter,
+   number-path and punctuation pieces, so `Bundle-Ether10` gives
+   `Bundle-Ether{{ bundle_id }}`. Short names (`r1`) and typed values
+   (addresses, masks, route distinguishers) stay whole. Free-text commands
+   are one slot.
+4. **Link** slots whose values agree in every example they share (at least
+   two) into one variable. The user can unlink a place.
+5. **Name and type** variables: keyword hints (`dot1q` → `vlan`,
+   `address` → `ip_address`), then the preceding keyword; clashes are
+   prefixed with the parent block's keyword, then numbered. Types come from
+   the values; integers with leading zeros stay strings.
+6. **Optional lines** use `{% if v is defined %}` when a variable lives only
+   in that line and is set exactly where the line exists; otherwise a
+   boolean flag named from the line's keywords.
+7. **Check**: render with each example's values and compare with the
+   example, line by line at each depth. Every result reports this round trip.
+
+The user's edits (make a fixed value a variable, unlink, rename) are sent as
+overrides and the whole inference re-runs: the endpoint keeps no state.
+Element ids derive from the examples, so editing an example resets them.
+
+Next: `{% for %}` loops for lines repeated a different number of times
+across examples (flagged CLI001 today).

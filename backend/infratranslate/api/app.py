@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -23,6 +24,9 @@ from jinja2.sandbox import SandboxedEnvironment
 from pydantic import BaseModel
 
 from .. import __version__
+from ..cli_examples import InferError as CliInferError
+from ..cli_examples import Overrides as CliOverridesModel
+from ..cli_examples import infer as infer_cli
 from .archives import ArchiveError
 from .store import Store
 
@@ -157,6 +161,42 @@ def render(job_id: str, req: RenderRequest) -> dict:
     except Exception as e:  # noqa: BLE001 - shown to the user as a render error
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
     return {"ok": True, "output": "\n".join(l for l in out.splitlines() if l.strip()) + "\n"}
+
+
+# ---------------------------------------------------- CLI examples -> Jinja
+MAX_EXAMPLE_CHARS = 2 * 1024 * 1024  # all examples together
+
+
+class CliOverrides(BaseModel):
+    make_variable: list[str] = []
+    unlink: list[str] = []
+    rename: Dict[str, str] = {}
+
+
+class CliTemplateRequest(BaseModel):
+    examples: list[str]
+    name: str = "template"
+    labels: Optional[list[str]] = None
+    overrides: CliOverrides = CliOverrides()
+
+
+@app.post("/api/cli-templates")
+def cli_template(req: CliTemplateRequest) -> dict:
+    """Infer a Jinja2 template from examples. Stateless: nothing is stored."""
+    if sum(len(x) for x in req.examples) > MAX_EXAMPLE_CHARS:
+        raise HTTPException(413, "examples are too large (2 MB in total)")
+    name = re.sub(r"[^A-Za-z0-9_.-]+", "-", req.name).strip("-.") or "template"
+    if req.labels is not None and len(req.labels) != len(req.examples):
+        raise HTTPException(400, "one label per example")
+    o = req.overrides
+    try:
+        return infer_cli(req.examples, name, req.labels,
+                         CliOverridesModel(o.make_variable, o.unlink, o.rename)).to_doc()
+    except CliInferError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:  # noqa: BLE001 - keep CORS headers on failures
+        log.exception("CLI template inference failed")
+        raise HTTPException(500, f"Inference failed: {type(e).__name__}: {e}") from e
 
 
 # ------------------------------------------------------------------ web UI

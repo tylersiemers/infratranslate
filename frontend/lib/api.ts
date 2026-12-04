@@ -194,3 +194,72 @@ export function bytes(n: number): string {
 export function when(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
+
+// ------------------------------------------------------------ CLI -> Jinja
+export interface CliPiece {
+  kind: "lit" | "var";
+  id: string;
+  text?: string;
+  name?: string;
+}
+export interface CliWord {
+  glue: boolean;
+  optional: boolean;
+  pieces: CliPiece[];
+}
+export type CliRow =
+  | { kind: "if"; expr: string; depth: number }
+  | { kind: "endif"; depth: number }
+  | { kind: "line"; id: string; depth: number; indent: string; words: CliWord[] };
+
+export interface CliVar {
+  name: string;
+  auto_name: string;
+  kind: "value" | "flag";
+  type: string;
+  values: (string | boolean | null)[];
+  required: boolean;
+  places: string[];
+  lines: string[];
+}
+
+export interface CliDoc {
+  name: string;
+  labels: string[];
+  template: string;
+  variables: CliVar[];
+  inputs: Record<string, unknown>[];
+  roundtrip: { example: string; ok: boolean; diff: string; error: string | null }[];
+  confidence: number;
+  findings: { rule: string; severity: Severity; message: string }[];
+  rows: CliRow[];
+  schema: unknown;
+}
+
+export interface CliOverrides {
+  make_variable: string[];
+  unlink: string[];
+  rename: Record<string, string>; // auto name -> chosen name
+}
+
+export const cliTemplate = (body: {
+  examples: string[];
+  labels: string[];
+  name: string;
+  overrides: CliOverrides;
+}) =>
+  fetch(`${API_URL}/api/cli-templates`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).then(json<CliDoc>);
+
+/** Save text as a file in the browser. */
+export function download(filename: string, text: string, type = "text/plain") {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
