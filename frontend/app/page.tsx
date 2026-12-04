@@ -69,7 +69,7 @@ export default function Home() {
           setPkgProgress(null);
         }
       });
-      router.push(`/translations/${job.id}`);
+      router.push(`/translations/?id=${encodeURIComponent(job.id)}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setPkgBusy(null);
@@ -182,7 +182,7 @@ export default function Home() {
               {jobs.map((j) => (
                 <tr key={j.id} className="hover:bg-slate-50">
                   <td className="px-6 py-3">
-                    <Link href={`/translations/${j.id}`} className="font-medium text-indigo-700 hover:underline">
+                    <Link href={`/translations/?id=${encodeURIComponent(j.id)}`} className="font-medium text-indigo-700 hover:underline">
                       {j.filename}
                     </Link>
                   </td>

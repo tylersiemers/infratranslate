@@ -139,3 +139,28 @@ def test_upload_size_limit(client, monkeypatch):
     monkeypatch.setattr(app_module, "MAX_UPLOAD_BYTES", 1024)
     r = client.post("/api/neds", files={"file": ("big.tar.gz", b"x" * 4096)})
     assert r.status_code == 413
+
+
+@pytest.fixture()
+def ui_client(tmp_path, monkeypatch):
+    """The app as the Docker image runs it: static UI on the same port."""
+    import importlib
+
+    ui = tmp_path / "ui"
+    (ui / "translations").mkdir(parents=True)
+    (ui / "index.html").write_text("<html>home</html>")
+    (ui / "translations" / "index.html").write_text("<html>review</html>")
+    monkeypatch.setenv("INFRATRANSLATE_UI_DIR", str(ui))
+    monkeypatch.setenv("INFRATRANSLATE_DATA", str(tmp_path / "data"))
+    importlib.reload(app_module)
+    yield TestClient(app_module.app)
+    monkeypatch.undo()
+    importlib.reload(app_module)
+
+
+def test_serves_ui_alongside_api(ui_client):
+    assert "home" in ui_client.get("/").text
+    assert "review" in ui_client.get("/translations/?id=abc").text
+    assert ui_client.get("/api/health").json()["ok"] is True
+    assert ui_client.get("/api/neds").json() == []
+    assert ui_client.get("/no-such-page/").status_code == 404

@@ -1,4 +1,8 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+// The production build is served by the API itself, so calls are same-origin.
+// `next dev` runs on :3000 and talks to the API on :8000.
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ??
+  (process.env.NODE_ENV === "development" ? "http://127.0.0.1:8000" : "");
 
 export type Severity = "high" | "medium" | "low" | "info";
 
@@ -154,7 +158,7 @@ export function uploadFile<T>(
       if (xhr.status >= 200 && xhr.status < 300) resolve(body as T);
       else reject(new Error(body?.detail ?? `${xhr.status} ${xhr.statusText}`));
     };
-    xhr.onerror = () => reject(new Error(`Cannot reach the API at ${API_URL}. Is it running?`));
+    xhr.onerror = () => reject(new Error(`Cannot reach the API${API_URL ? ` at ${API_URL}` : ""}. Is it running?`));
     const form = new FormData();
     form.append("file", file);
     xhr.send(form);

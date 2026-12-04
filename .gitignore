@@ -19,3 +19,5 @@ node_modules/
 *.egg-info/
 next-env.d.ts
 *.tsbuildinfo
+/frontend/out/
+build/

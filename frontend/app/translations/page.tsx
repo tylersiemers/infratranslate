@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 
 import { Badge } from "@/components/Badge";
 import { CodeView } from "@/components/CodeView";
@@ -18,14 +18,28 @@ type Tab = "translation" | "render" | "variables" | "findings";
 const jinjaVar = (nso: string) => nso.replace(/[^0-9A-Za-z_]/g, "_").toLowerCase();
 const nedShort = (o: TemplateOutput) => (o.ned_package ?? o.ned_namespace).replace(/-cli-[\d.]+$/, "");
 
+// Static export: the job id is a query parameter (/translations/?id=...), so
+// the UI can be served as plain files by the API or any static host.
 export default function TranslationPage() {
-  const { id } = useParams<{ id: string }>();
+  return (
+    <Suspense fallback={<p className="text-slate-500">Loading…</p>}>
+      <Translation />
+    </Suspense>
+  );
+}
+
+function Translation() {
+  const id = useSearchParams().get("id") ?? "";
   const [doc, setDoc] = useState<JobDoc | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pkgIdx, setPkgIdx] = useState(0);
   const [sel, setSel] = useState<Selection | null>(null);
 
   useEffect(() => {
+    if (!id) {
+      setError("no translation id in the address");
+      return;
+    }
     api.job(id).then(setDoc, (e) => setError(e instanceof Error ? e.message : String(e)));
   }, [id]);
 

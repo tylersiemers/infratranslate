@@ -2,20 +2,23 @@
 
     uvicorn infratranslate.api.app:app --host 127.0.0.1 --port 8000
 
-Binds to localhost by default: uploaded NEDs are Cisco-licensed and service
-packages are customer IP.
+Also serves the built web UI (frontend/out, or INFRATRANSLATE_UI_DIR) on the
+same port when it exists. Binds to localhost by default: uploaded NEDs are
+Cisco-licensed and service packages are customer IP.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+from pathlib import Path
 from typing import Any, Dict
 
 import jinja2
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from jinja2.sandbox import SandboxedEnvironment
 from pydantic import BaseModel
 
@@ -150,3 +153,18 @@ def render(job_id: str, req: RenderRequest) -> dict:
     except Exception as e:  # noqa: BLE001 - shown to the user as a render error
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
     return {"ok": True, "output": "\n".join(l for l in out.splitlines() if l.strip()) + "\n"}
+
+
+# ------------------------------------------------------------------ web UI
+# The UI is a static export (`npm run build` -> frontend/out). When it is
+# present, serve it from this app, so the UI and API share one port and origin.
+# Mounted last: the /api routes above take precedence.
+def _ui_dir() -> Path | None:
+    configured = os.environ.get("INFRATRANSLATE_UI_DIR")
+    path = Path(configured) if configured else Path(__file__).resolve().parents[3] / "frontend" / "out"
+    return path if (path / "index.html").is_file() else None
+
+
+if (UI_DIR := _ui_dir()) is not None:
+    app.mount("/", StaticFiles(directory=UI_DIR, html=True), name="ui")
+    log.info("serving web UI from %s", UI_DIR)

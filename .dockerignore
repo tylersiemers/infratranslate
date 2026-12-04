@@ -1,0 +1,25 @@
+# Never send customer data or Cisco NEDs into the build context.
+local/
+models/
+**/*.signed.bin
+**/*.tar.gz
+**/*.zip
+
+# Build output, environments, and repo metadata
+.git/
+.github/
+.claude/
+**/node_modules/
+**/.next/
+frontend/out/
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/*.egg-info/
+**/.DS_Store
+**/._*
+.env
+**/.env*
+backend/tests/
+**/build/

@@ -5,6 +5,11 @@
 InfraTranslate is a local tool. The API has no authentication or user
 separation and binds to `127.0.0.1` by default. Do not expose it to a network
 or run it as a shared service without putting authentication in front of it.
+With Docker, publish the port to localhost only (`-p 127.0.0.1:8000:8000`, as
+in `compose.yaml`); a bare `-p 8000:8000` listens on every interface.
+
+The Docker image contains no NED or customer data, runs as a non-root user,
+and keeps uploads in the `/data` volume.
 
 ## What it protects against
 

@@ -14,9 +14,38 @@ CLI NEDs).
 
 ## Requirements
 
-- Python 3.11 or later
-- Node.js 20 or later (web UI only)
+- Docker, or Python 3.11+ and Node.js 20+ to run from source
 - NED packages from your own NSO installation (not included, see below)
+
+## Run with Docker
+
+The quickest way to run it: one container serves the web UI and the API on one
+port.
+
+```bash
+docker compose up --build
+```
+
+Then open http://127.0.0.1:8000. Or, without compose:
+
+```bash
+docker build -t infratranslate .
+```
+
+```bash
+docker run --rm -p 127.0.0.1:8000:8000 -v infratranslate-data:/data infratranslate
+```
+
+Keep the `127.0.0.1:` in `-p`: without it Docker publishes the port on every
+network interface, and the API has no authentication. Uploaded NEDs and
+translations live in the `infratranslate-data` volume, never in the image.
+
+The command line tool is in the image too:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work infratranslate \
+  infratranslate nso-to-jinja /work/pkg --neds /work/neds --out /work/out
+```
 
 ## Web UI
 
@@ -24,21 +53,29 @@ Drop NED packages into a library, then drop a service package to translate it.
 The results page shows the NSO template next to the generated Jinja, explains
 any line you click, renders it from a generated sample input, and lists findings.
 
+To run it from source, build the UI once; the API then serves it on the same
+port:
+
 ```bash
 cd backend && python3 -m venv .venv && .venv/bin/pip install -e '.[api,dev]' && cd ..
+```
+
+```bash
+cd frontend && npm install && npm run build && cd ..
+```
+
+```bash
 backend/.venv/bin/uvicorn infratranslate.api.app:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-```bash
-cd frontend && npm install && npm run dev
-```
+Open http://127.0.0.1:8000. For UI development with hot reload, run
+`npm run dev` in `frontend/` as well and open http://localhost:3000 instead.
 
-Open http://localhost:3000. NED uploads take the NED package `.tar.gz` (for a
-Cisco `.signed.bin`, the `ncs-*.tar.gz` inside it); only its YANG and package
-metadata are kept. Service packages can be `.tar.gz` or `.zip`, one package or
-a folder of several. Uploads are stored under `local/store` (set
-`INFRATRANSLATE_DATA` to move it; `INFRATRANSLATE_MAX_UPLOAD_MB` caps upload
-size, default 200).
+NED uploads take the NED package `.tar.gz` (for a Cisco `.signed.bin`, the
+`ncs-*.tar.gz` inside it); only its YANG and package metadata are kept. Service
+packages can be `.tar.gz` or `.zip`, one package or a folder of several.
+Uploads are stored under `local/store` (set `INFRATRANSLATE_DATA` to move it;
+`INFRATRANSLATE_MAX_UPLOAD_MB` caps upload size, default 200).
 
 ## Command line
 
@@ -74,7 +111,8 @@ are synthetic, written for this project.
 ## Security
 
 The API has **no authentication** and binds to `127.0.0.1`. Run it on your own
-machine; do not expose it to a network. Uploaded archives are treated as
+machine; do not expose it to a network (with Docker, publish to
+`127.0.0.1:8000` only). Uploaded archives are treated as
 untrusted: only regular files are extracted, paths with `..`, absolute paths
 and links are skipped, and sizes are capped. Service Python is parsed with
 `ast`, never executed, and template previews render in a Jinja sandbox. See

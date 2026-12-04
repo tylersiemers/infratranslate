@@ -1,0 +1,14 @@
+# docker compose up --build   ->   http://127.0.0.1:8000
+services:
+  infratranslate:
+    build: .
+    image: infratranslate
+    ports:
+      # Localhost only: the API has no authentication.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - infratranslate-data:/data
+    restart: unless-stopped
+
+volumes:
+  infratranslate-data:
